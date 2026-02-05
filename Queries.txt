@@ -1,0 +1,179 @@
+
+/* 1. Find all the topics and tasks which are thought in the month of October  */
+
+db.topics.aggregate([
+  {
+    $match: {
+      topic_date: {
+        $gte: ISODate("2020-10-01"),
+        $lt: ISODate("2020-11-01")
+      }
+    }
+  },
+  {
+    $lookup: {
+      from: "tasks",
+      localField: "_id",
+      foreignField: "topic_id",
+      as: "tasks"
+    }
+  },
+  {
+    $project: {
+      topic_name: 1,
+      topic_date: 1,
+      tasks: 1
+    }
+  }
+])
+/*******************************************************/
+
+2. Find all the company drives between 15-Oct-2020 and 31-Oct-2020
+
+db.company_drives.find({
+  drive_date: {
+    $gte: ISODate("2020-10-15"),
+    $lte: ISODate("2020-10-31")
+  }
+})
+
+/*******************************************************/
+
+ 3. Find all the company drives and students who appeared for the placement
+
+ db.drive_participants.aggregate([
+  {
+    $lookup: {
+      from: "company_drives",
+      localField: "drive_id",
+      foreignField: "_id",
+      as: "drive"
+    }
+  },
+  { $unwind: "$drive" },
+  {
+    $lookup: {
+      from: "users",
+      localField: "user_id",
+      foreignField: "_id",
+      as: "student"
+    }
+  },
+  { $unwind: "$student" },
+  {
+    $project: {
+      company_name: "$drive.company_name",
+      student_name: "$student.name",
+      drive_date: "$drive.drive_date"
+    }
+  }
+])
+
+/*******************************************************/
+
+ 4. Find the number of problems solved by the user in codekata
+
+ db.codekata.aggregate([
+  {
+    $lookup: {
+      from: "users",
+      localField: "user_id",
+      foreignField: "_id",
+      as: "user"
+    }
+  },
+  { $unwind: "$user" },
+  {
+    $project: {
+      user_name: "$user.name",
+      problems_solved: 1
+    }
+  }
+])
+
+/*******************************************************/
+
+ 5. Find all the mentors with who has the mentee count more than 15
+
+ db.mentor_students.aggregate([
+  {
+    $group: {
+      _id: "$mentor_id",
+      menteeCount: { $sum: 1 }
+    }
+  },
+  {
+    $match: {
+      menteeCount: { $gt: 15 }
+    }
+  },
+  {
+    $lookup: {
+      from: "mentors",
+      localField: "_id",
+      foreignField: "_id",
+      as: "mentor"
+    }
+  },
+  { $unwind: "$mentor" },
+  {
+    $project: {
+      mentor_name: "$mentor.mentor_name",
+      menteeCount: 1
+    }
+  }
+])
+
+/*******************************************************/
+
+
+6. Find the number of users who are absent and task is not submitted
+
+db.attendance.aggregate([
+  {
+    $match: {
+      status: "absent",
+      attendance_date: {
+        $gte: ISODate("2020-10-15"),
+        $lte: ISODate("2020-10-31")
+      }
+    }
+  },
+  {
+    $lookup: {
+      from: "task_submissions",
+      let: { uid: "$user_id" },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $and: [
+                { $eq: ["$user_id", "$$uid"] },
+                { $gte: ["$submitted_date", ISODate("2020-10-15")] },
+                { $lte: ["$submitted_date", ISODate("2020-10-31")] }
+              ]
+            }
+          }
+        }
+      ],
+      as: "submissions"
+    }
+  },
+  {
+    $match: {
+      submissions: { $eq: [] }
+    }
+  },
+  {
+    $group: {
+      _id: "$user_id"
+    }
+  },
+  {
+    $count: "absent_and_not_submitted_users"
+  }
+])
+
+/*******************************************************/
+
+
